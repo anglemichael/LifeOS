@@ -69,9 +69,36 @@ create table if not exists public.workouts (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.sleep_schedules (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade default auth.uid(),
+  weekday_bedtime time not null,
+  weekday_wake_time time not null,
+  weekday_target_hours numeric(4,2) not null check (weekday_target_hours > 0 and weekday_target_hours <= 16),
+  weekend_bedtime time not null,
+  weekend_wake_time time not null,
+  weekend_target_hours numeric(4,2) not null check (weekend_target_hours > 0 and weekend_target_hours <= 16),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.sleep_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  bed_time timestamptz not null,
+  fell_asleep_at timestamptz not null,
+  wake_up_at timestamptz not null,
+  awakenings integer check (awakenings is null or awakenings >= 0),
+  rested_rating integer not null check (rested_rating between 1 and 5),
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  check (fell_asleep_at > bed_time),
+  check (wake_up_at > fell_asleep_at)
+);
+
 -- Every data table is protected in the database, even if someone bypasses the UI.
 do $$ declare t text; begin
-  foreach t in array array['profiles','budgets','transactions','savings','meals','tasks','workouts'] loop
+  foreach t in array array['profiles','budgets','transactions','savings','meals','tasks','workouts','sleep_schedules','sleep_logs'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists owner_all on public.%I', t);
     execute format('create policy owner_all on public.%I for all to authenticated using (id = auth.uid()) with check (id = auth.uid())', t);
@@ -82,7 +109,7 @@ end $$;
 drop policy if exists owner_all on public.profiles;
 create policy owner_all on public.profiles for all to authenticated using (id = auth.uid()) with check (id = auth.uid());
 do $$ declare t text; begin
-  foreach t in array array['budgets','transactions','savings','meals','tasks','workouts'] loop
+  foreach t in array array['budgets','transactions','savings','meals','tasks','workouts','sleep_schedules','sleep_logs'] loop
     execute format('drop policy if exists owner_all on public.%I', t);
     execute format('create policy owner_all on public.%I for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
   end loop;
@@ -93,7 +120,8 @@ end $$;
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on table
   public.profiles, public.budgets, public.transactions, public.savings,
-  public.meals, public.tasks, public.workouts
+  public.meals, public.tasks, public.workouts, public.sleep_schedules,
+  public.sleep_logs
 to authenticated;
 
 create or replace function public.create_profile_for_new_user()
