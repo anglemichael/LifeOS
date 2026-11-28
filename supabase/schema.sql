@@ -94,6 +94,20 @@ create table if not exists public.sleep_logs (
   check (wake_up_at > bed_time)
 );
 
+-- Existing logs default to night sleep; naps can then be stored separately.
+alter table public.sleep_logs
+  add column if not exists sleep_type text not null default 'night';
+do $$ begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.sleep_logs'::regclass
+      and conname = 'sleep_logs_type_check'
+  ) then
+    alter table public.sleep_logs
+      add constraint sleep_logs_type_check check (sleep_type in ('night','nap'));
+  end if;
+end $$;
+
 -- Migrate older sleep logs to the simpler bedtime-to-wake-up model.
 do $$ declare c record; begin
   if to_regclass('public.sleep_logs') is not null then

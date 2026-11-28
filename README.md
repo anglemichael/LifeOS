@@ -27,6 +27,6 @@ A small React + Vite personal dashboard for budgets, food journaling, tasks, wor
 - INR is used in the display. Change the currency in `src/App.jsx` if needed.
 - Calorie entries are manually supplied estimates; they are not medical advice.
 - Sleep schedules and journal entries are personal tracking tools. Sleep targets are user-selected and are not medical advice.
-- Sleep data includes separate weekday/weekend bedtimes, wake-up times and target durations, plus journal entries and seven-day charts. Journal duration is calculated as time in bed (bedtime to wake-up), since the app no longer asks for an estimated sleep-onset time.
+- Sleep data includes separate weekday/weekend bedtimes, wake-up times and target durations, plus journal entries and seven-day charts. Journal duration is calculated as time in bed (bedtime to wake-up). Night-sleep entries with a bedtime between midnight and noon are grouped under the previous day in charts; the actual bedtime date appears in parentheses in the journal. Entries from noon onward keep their actual date. Nap entries always keep their actual date and are excluded from sleep charts.
 - Account switching is sign-out followed by sign-in. Passwords are handled by Supabase Auth and are never stored in app local storage.
 - The project does not install packages, create a cloud project or deploy itself. Those are manual steps above.
