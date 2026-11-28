@@ -86,15 +86,38 @@ create table if not exists public.sleep_logs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
   bed_time timestamptz not null,
-  fell_asleep_at timestamptz not null,
   wake_up_at timestamptz not null,
   awakenings integer check (awakenings is null or awakenings >= 0),
   rested_rating integer not null check (rested_rating between 1 and 5),
   notes text not null default '',
   created_at timestamptz not null default now(),
-  check (fell_asleep_at > bed_time),
-  check (wake_up_at > fell_asleep_at)
+  check (wake_up_at > bed_time)
 );
+
+-- Migrate older sleep logs to the simpler bedtime-to-wake-up model.
+do $$ declare c record; begin
+  if to_regclass('public.sleep_logs') is not null then
+    for c in
+      select conname from pg_constraint
+      where conrelid = 'public.sleep_logs'::regclass
+        and contype = 'c'
+        and pg_get_constraintdef(oid) ilike '%fell_asleep_at%'
+    loop
+      execute format('alter table public.sleep_logs drop constraint %I', c.conname);
+    end loop;
+  end if;
+end $$;
+alter table public.sleep_logs drop column if exists fell_asleep_at;
+do $$ begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.sleep_logs'::regclass
+      and conname = 'sleep_logs_bed_wake_order'
+  ) then
+    alter table public.sleep_logs
+      add constraint sleep_logs_bed_wake_order check (wake_up_at > bed_time);
+  end if;
+end $$;
 
 -- Every data table is protected in the database, even if someone bypasses the UI.
 do $$ declare t text; begin
