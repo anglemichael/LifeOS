@@ -63,9 +63,9 @@ function App() {
     const names = ['budgets','transactions','savings','meals','tasks','workouts','sleep_schedules','sleep_logs']
     const sortColumn = { budgets: 'start_date', tasks: 'created_at', sleep_schedules: 'created_at', sleep_logs: 'wake_up_at' }
     const results = await Promise.all(names.map(t=>supabase.from(t).select('*').order(sortColumn[t] || 'occurred_on', {ascending:false}).limit(100)))
-    const failure = results.find(r=>r.error)
-    if (failure) setError(failure.error.message)
-    else setData(Object.fromEntries(names.map((n,i)=>[n,results[i].data || []])))
+    const failures = results.filter(r=>r.error)
+    setData(current=>Object.fromEntries(names.map((n,i)=>[n,results[i].error ? (current[n] || []) : (results[i].data || [])])))
+    setError(failures.length ? failures.map(r=>r.error.message).join('; ') : '')
     const p = await supabase.from('profiles').select('*').single()
     if (!p.error) setProfile(p.data)
   }
